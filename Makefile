@@ -1,4 +1,4 @@
-VERSION ?= 0.5.0
+VERSION ?= 0.5.1
 CC ?= gcc
 CFLAGS ?= -O2 -pipe -Wall -Wextra
 LDFLAGS ?= -s
