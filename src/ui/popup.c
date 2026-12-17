@@ -342,12 +342,6 @@ EmojiPicker *emoji_picker_new(void) {
     emoji_model_collect_for_tab(p, start);
     picker_grid_present_reset(p);
 
-    /* Load icon theme, CSS and fonts now (daemon start) rather than on the
-     * first Win+.: measuring the hidden window does it without mapping. */
-    gtk_widget_show_all(root);
-    gtk_widget_realize(p->win);
-    gtk_widget_get_preferred_size(p->win, NULL, NULL);
-
     return p;
 }
 

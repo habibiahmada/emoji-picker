@@ -20,9 +20,28 @@ static char *sock_path(void) {
     return g_strdup_printf("%s/%s", runtime, SOCK_NAME);
 }
 
+static gboolean on_delete(GtkWidget *w, GdkEvent *e, gpointer data) {
+    (void)w;
+    (void)e;
+    (void)data;
+    /* Hide instead of quit — daemon stays alive for instant reopen. */
+    gtk_widget_hide(emoji_picker_window(g_picker));
+    return TRUE;
+}
+
+/* Built on first show: an unused daemon then holds ~2 MB private, not ~9 MB. */
+static void show_picker(void) {
+    if (!g_picker) {
+        g_picker = emoji_picker_new();
+        g_signal_connect(emoji_picker_window(g_picker), "delete-event",
+                         G_CALLBACK(on_delete), NULL);
+    }
+    emoji_picker_show(g_picker);
+}
+
 static void handle_cmd(const char *buf) {
-    GtkWidget *win = emoji_picker_window(g_picker);
-    gboolean visible = gtk_widget_get_visible(win);
+    gboolean visible =
+        g_picker && gtk_widget_get_visible(emoji_picker_window(g_picker));
     gboolean want;
     if (g_str_has_prefix(buf, "toggle"))
         want = !visible;
@@ -33,9 +52,9 @@ static void handle_cmd(const char *buf) {
     else
         return;
     if (want && !visible)
-        emoji_picker_show(g_picker);
+        show_picker();
     else if (!want && visible)
-        gtk_widget_hide(win);
+        gtk_widget_hide(emoji_picker_window(g_picker));
 }
 
 /* recv() per datagram: a buffered GIOChannel merged back-to-back toggles. */
@@ -93,15 +112,6 @@ static int send_cmd(const char *cmd) {
     return rc ? 1 : 0;
 }
 
-static gboolean on_delete(GtkWidget *w, GdkEvent *e, gpointer data) {
-    (void)w;
-    (void)e;
-    (void)data;
-    /* Hide instead of quit — daemon stays alive for instant reopen. */
-    gtk_widget_hide(emoji_picker_window(g_picker));
-    return TRUE;
-}
-
 #ifndef APP_VERSION
 #define APP_VERSION "0.5.0"
 #endif
@@ -132,14 +142,10 @@ int main(int argc, char **argv) {
 
     gtk_init(&argc, &argv);
 
-    g_picker = emoji_picker_new();
-    g_signal_connect(emoji_picker_window(g_picker), "delete-event",
-                     G_CALLBACK(on_delete), NULL);
-
     if (setup_socket() != 0) {
         g_printerr("emoji-picker: failed to bind socket (another instance?)\n");
         /* Still allow one-shot show */
-        emoji_picker_show(g_picker);
+        show_picker();
         gtk_main();
         return 0;
     }
@@ -150,7 +156,7 @@ int main(int argc, char **argv) {
             show_now = FALSE;
     }
     if (show_now)
-        emoji_picker_show(g_picker);
+        show_picker();
 
     gtk_main();
     return 0;

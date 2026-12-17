@@ -89,9 +89,8 @@ sed -i 's/\r$//' scripts/*
 - DE: **LXQt** + **Openbox** on Lubuntu.
 - Bind **both** LXQt global keys and Openbox when adding Super shortcuts.
 - Prefer documenting GUI paths (`LXQt Settings → Shortcut Keys`) when file edits and the live GUI diverge.
-- Display for user systemd services often needs a drop-in:
-  `~/.config/systemd/user/emoji-picker.service.d/display.conf` with `DISPLAY` and `XAUTHORITY`
-  (same pattern as `volume-osd`).
+- The service reads `DISPLAY` and `XAUTHORITY` from the systemd user environment, which the
+  desktop session fills at login. Never hardcode them: SDDM renames the Xauthority file every login.
 
 ## Related user tools (do not remove casually)
 

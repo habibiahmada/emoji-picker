@@ -47,7 +47,7 @@ journalctl --user -u emoji-picker.service -f
 | What you see | What to check |
 |--------------|----------------|
 | `--toggle` does nothing | Socket missing → daemon not running |
-| Window never appears | `DISPLAY` / `XAUTHORITY` in the service drop-in |
+| Window never appears | `systemctl --user show-environment` must list `DISPLAY` / `XAUTHORITY`; a drop-in must not override them |
 | Emoji are empty boxes | Install `fonts-noto-color-emoji` |
 | A newer emoji is missing | Font older than its Unicode version; it is hidden on purpose |
 | Paste lands in the search box | Target xid not set / `xdotool` missing |

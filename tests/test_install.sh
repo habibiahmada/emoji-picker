@@ -160,7 +160,10 @@ lxqt_occurrences=$(grep -c "Meta%2Bperiod" "$LXQT_CONF")
 assert_eq "1" "$lxqt_occurrences" "LXQt keybind section should only appear once (idempotent)"
 
 # 7. Test Systemd service & drop-in file generation
-echo "[Test 7] Systemd service and display.conf generation"
+echo "[Test 7] Systemd service takes the display from the session environment"
+mkdir -p "$MOCK_HOME/.config/systemd/user/emoji-picker.service.d"
+echo "stale" > "$MOCK_HOME/.config/systemd/user/emoji-picker.service.d/display.conf"
+SYSTEMCTL_LOG="$MOCK_HOME/systemctl.log"
 (
   export XDG_CONFIG_HOME="$MOCK_HOME/.config"
   export HOME="$MOCK_HOME"
@@ -173,14 +176,14 @@ echo "[Test 7] Systemd service and display.conf generation"
   DRY_RUN=0
   NO_SERVICE=0
   # Mock systemctl to avoid messing with live system
-  systemctl() { return 0; }
+  systemctl() { echo "$*" >> "$SYSTEMCTL_LOG"; }
   install_systemd_service
 )
 
 assert_eq "true" "$([[ -f "$MOCK_HOME/.config/systemd/user/emoji-picker.service" ]] && echo true || echo false)" "Systemd service file should be created"
-dropin_content=$(cat "$MOCK_HOME/.config/systemd/user/emoji-picker.service.d/display.conf")
-assert_contains "Environment=DISPLAY=:42" "$dropin_content" "display.conf should have Environment=DISPLAY=:42"
-assert_contains "Environment=XAUTHORITY=$MOCK_HOME/.test_xauth" "$dropin_content" "display.conf should have mock XAUTHORITY"
+assert_eq "false" "$([[ -e "$MOCK_HOME/.config/systemd/user/emoji-picker.service.d" ]] && echo true || echo false)" "Old display.conf drop-in should be removed"
+assert_eq "0" "$(grep -cE '^Environment=(DISPLAY|XAUTHORITY)' "$MOCK_HOME/.config/systemd/user/emoji-picker.service")" "Service should not hardcode the display"
+assert_contains "--user import-environment DISPLAY XAUTHORITY" "$(cat "$SYSTEMCTL_LOG")" "Installer should import the session display"
 
 # 8. Test Uninstall logic in mock environment
 echo "[Test 8] Uninstall mode"

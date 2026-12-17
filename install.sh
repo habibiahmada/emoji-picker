@@ -327,26 +327,30 @@ install_systemd_service() {
   local target_service="$SYSTEMD_USER_DIR/emoji-picker.service"
   local dropin_file="$SERVICE_DROPIN_DIR/display.conf"
 
-  # Current display & xauth detection
-  local cur_display="${DISPLAY:-:0}"
-  local cur_xauth="${XAUTHORITY:-$HOME/.Xauthority}"
+  # Only pass variables that are set: the desktop session exports them itself at
+  # every login, this covers the current one.
+  local session_vars=()
+  [[ -n "${DISPLAY:-}" ]] && session_vars+=(DISPLAY)
+  [[ -n "${XAUTHORITY:-}" ]] && session_vars+=(XAUTHORITY)
 
   if [[ $DRY_RUN -eq 1 ]]; then
     log_info "[dry-run] Would install $service_src -> $target_service"
-    log_info "[dry-run] Would configure $dropin_file with DISPLAY=$cur_display and XAUTHORITY=$cur_xauth"
+    log_info "[dry-run] Would remove the old drop-in $dropin_file if present"
+    log_info "[dry-run] Would run: systemctl --user import-environment ${session_vars[*]-}"
     log_info "[dry-run] Would run: systemctl --user daemon-reload"
     log_info "[dry-run] Would run: systemctl --user enable --now emoji-picker.service"
   else
     mkdir -p "$SYSTEMD_USER_DIR"
     install -m 644 "$service_src" "$target_service"
 
-    mkdir -p "$SERVICE_DROPIN_DIR"
-    cat > "$dropin_file" <<EOF
-[Service]
-Environment=DISPLAY=${cur_display}
-Environment=XAUTHORITY=${cur_xauth}
-EOF
+    # Installs up to 0.5.0 hardcoded DISPLAY and XAUTHORITY here, which goes stale
+    # when the display manager creates a new Xauthority file at each login.
+    rm -f "$dropin_file"
+    rmdir "$SERVICE_DROPIN_DIR" 2>/dev/null || true
 
+    if [[ ${#session_vars[@]} -gt 0 ]]; then
+      systemctl --user import-environment "${session_vars[@]}"
+    fi
     systemctl --user daemon-reload
     systemctl --user enable emoji-picker.service
     systemctl --user restart emoji-picker.service
