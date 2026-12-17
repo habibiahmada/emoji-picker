@@ -36,11 +36,13 @@ Built for low-RAM X11 desktops — not another Electron/Flatpak resident.
 
 | Metric                                | Value                    |
 | ------------------------------------- | ------------------------ |
-| Binary on disk                        | **~570 KB**              |
+| Binary on disk                        | **~555 KB**              |
 | Emoji table (generated)               | 1923 glyphs + 2040 skin-tone variants |
-| Daemon RSS (idle)                     | **~30 MB**               |
+| Daemon private memory before first use | **~2 MB**               |
+| Daemon private memory after first use | **~9 MB**                |
+| Daemon RSS before first use           | **~15 MB**               |
 | Daemon RSS (popup open)               | **~45 MB**               |
-| PSS idle / open (fairer share of GTK) | **~12 / ~18 MB**         |
+| PSS before first use / open (fairer share of GTK) | **~5 / ~18 MB** |
 
 Compared to the earlier naïve UI (~157 MB RSS from thousands of live widgets), the
 virtual grid (a small pool of buttons reused while scrolling) keeps the warm
@@ -111,7 +113,7 @@ architectures or older distros, build from source.
 
 1. **Checks runtime dependencies** (`xdotool`, `xclip`, color emoji font) and prints the package command if any is missing.
 2. **Installs the binary** to `~/.local/bin/emoji-picker`.
-3. **Configures & starts the systemd user service** with the X11 `DISPLAY` and `XAUTHORITY` drop-in.
+3. **Configures & starts the systemd user service** using the `DISPLAY` and `XAUTHORITY` of your desktop session.
 4. **Configures the global shortcut (Win+.)** for your desktop:
    - **LXQt**: registers `Meta+period` in `globalkeyshortcuts.conf` and reloads `lxqt-globalkeysd`.
    - **Openbox**: adds `<keybind key="W-period">` to `rc.xml` and runs `openbox --reconfigure`.
