@@ -94,7 +94,7 @@ cat > "$NOTES" <<EOF
 # emoji-picker ${TAG} 🎉
 
 A tiny **C + GTK3** Unicode emoji popup for Linux **X11** desktops (LXQt, Openbox, GNOME, XFCE, i3, Sway).
-Fast, memory-efficient (~30 MB RSS resident), warm daemon for instant **Win+.** toggle, multi-pick support, and direct paste into the pre-picker window.
+Fast, memory-efficient (~2 MB private memory until first use), warm daemon for instant **Win+.** toggle, multi-pick support, and direct paste into the pre-picker window.
 
 ---
 
@@ -126,19 +126,11 @@ Or by hand: download \`${STAGE_NAME}.tar.gz\` below, then \`tar -xzf ${STAGE_NAM
 
 ## 🚀 What's New in ${TAG}
 
-### 🔎 Search that understands everyday words
-- Search matches keywords, not only the official Unicode name: \`rock\`, \`stone\` or \`batu\` find 🗿, \`fire\` lists 🔥 first.
-- Indonesian works too (\`ngakak\`, \`jempol\`, \`geleng\`, \`kucing\`), from Unicode CLDR keywords plus a small list for slang (\`wkwk\`, \`galau\`, \`santuy\`, \`otw\`).
-- Results are ranked: exact name, then name word, then keyword, then prefixes.
-
-### 📦 One-line install
-- \`curl -fsSL https://raw.githubusercontent.com/habibiahmada/emoji-picker/main/get.sh | sh\` installs the latest release: no clone, no compiler, SHA-256 verified. Run it again to update.
-
-### 🆕 Unicode 18
-- 9 new emoji (e.g. cracking face). They appear once your color emoji font supports them.
+### 🪶 Less memory while idle
+- The picker window is built on first use: private memory drops from 9.2 MB to 2.2 MB until you first open it.
 
 ### 🐛 Fixes
-- \`emoji-picker --show\` no longer hides an already open picker.
+- The service no longer stores the Xauthority path of one login; it follows your desktop session.
 
 ---
 

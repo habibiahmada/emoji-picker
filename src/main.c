@@ -113,7 +113,7 @@ static int send_cmd(const char *cmd) {
 }
 
 #ifndef APP_VERSION
-#define APP_VERSION "0.5.0"
+#define APP_VERSION "0.5.1"
 #endif
 
 int main(int argc, char **argv) {

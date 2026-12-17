@@ -22,11 +22,11 @@ https://github.com/habibiahmada/emoji-picker/releases and follow `INSTALL.txt`.
    on `v*` tags) runs the tests, builds the tarball and attaches it to the release:
 
 ```bash
-git tag -a v0.5.0 -F release-notes.md
-git push origin v0.5.0
+git tag -a v0.5.1 -F release-notes.md
+git push origin v0.5.1
 ```
 
-Build the assets locally without publishing: `make dist VERSION=0.5.0`.
-`./scripts/release.sh 0.5.0 --publish` tags and publishes from your machine instead.
+Build the assets locally without publishing: `make dist VERSION=0.5.1`.
+`./scripts/release.sh 0.5.1 --publish` tags and publishes from your machine instead.
 
 The tarball and checksum names are what `get.sh` downloads; keep them in sync.
