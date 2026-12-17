@@ -113,7 +113,7 @@ Or by hand: download \`${STAGE_NAME}.tar.gz\` below, then \`tar -xzf ${STAGE_NAM
 ### What \`./install.sh\` does automatically:
 1. **Verifies runtime dependencies** (\`xdotool\`, \`xclip\`, color emoji fonts) and suggests package manager commands if missing.
 2. **Installs binary** to \`~/.local/bin/emoji-picker\`.
-3. **Installs & enables systemd user service** with proper \`DISPLAY\` and \`XAUTHORITY\` drop-in configuration.
+3. **Installs & enables systemd user service** using the \`DISPLAY\` and \`XAUTHORITY\` of your desktop session.
 4. **Configures the global shortcut (Win+.)** automatically for your desktop environment:
    - **LXQt**: registers in \`globalkeyshortcuts.conf\` and reloads \`lxqt-globalkeysd\`.
    - **Openbox**: registers in \`rc.xml\` and reloads with \`openbox --reconfigure\`.

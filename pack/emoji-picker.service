@@ -1,13 +1,14 @@
 [Unit]
 Description=Lightweight Unicode emoji picker (GTK3)
 PartOf=graphical-session.target
+# Until the desktop session imports DISPLAY and XAUTHORITY, starts fail; keep retrying.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 ExecStart=%h/.local/bin/emoji-picker --daemon
 Restart=on-failure
 RestartSec=2
-Environment=DISPLAY=:0
 
 [Install]
 WantedBy=default.target
