@@ -1,6 +1,7 @@
 VERSION ?= 0.5.0
 CC ?= gcc
 CFLAGS ?= -O2 -pipe -Wall -Wextra
+LDFLAGS ?= -s
 CPPFLAGS ?= -Isrc -Isrc/generated -DAPP_VERSION=\"$(VERSION)\"
 GTK := $(shell pkg-config --cflags --libs gtk+-3.0)
 GLIB := $(shell pkg-config --cflags --libs glib-2.0)
@@ -36,7 +37,7 @@ src/generated/emoji_data.c src/generated/emoji_data.h:
 	$(MAKE) data
 
 emoji-picker: $(APP_SRC) src/generated/emoji_data.h
-	$(CC) $(CFLAGS) $(CPPFLAGS) -o $@ $(APP_SRC) $(GTK) $(X11) $(FONTCONFIG)
+	$(CC) $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) -o $@ $(APP_SRC) $(GTK) $(X11) $(FONTCONFIG)
 
 test_search_query: tests/test_search_query.c src/model/search_query.c
 	$(CC) $(CFLAGS) $(CPPFLAGS) -Itests -o $@ \
