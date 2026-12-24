@@ -694,7 +694,7 @@ do_check_update() {
   local checked_remote=0
 
   # Mode A: check git repository if applicable
-  if [[ -z "${MOCK_LATEST_VERSION:-}" ]] && [[ -d ".git" ]] && command -v git >/dev/null 2>&1; then
+  if [[ -z "${MOCK_LATEST_VERSION:-}" ]] && [[ -e ".git" ]] && command -v git >/dev/null 2>&1; then
     log_info "Checking git remote origin..."
     export GIT_TERMINAL_PROMPT=0
     export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=2"
@@ -744,6 +744,28 @@ do_check_update() {
   return 0
 }
 
+UPDATE_TMP_DIR=""
+
+cleanup_update_tmp() {
+  if [[ -n "${UPDATE_TMP_DIR:-}" ]]; then
+    rm -rf "$UPDATE_TMP_DIR"
+    UPDATE_TMP_DIR=""
+  fi
+}
+
+download_file() {
+  local url="$1"
+  local dest="$2"
+  if command -v curl >/dev/null 2>&1; then
+    curl -sSLf --connect-timeout 10 -o "$dest" "$url"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -T 10 -O "$dest" "$url"
+  else
+    log_error "Neither curl nor wget is available for downloading updates."
+    return 1
+  fi
+}
+
 do_update() {
   log_step "Updating emoji-picker"
   local current_ver
@@ -751,7 +773,7 @@ do_update() {
   log_info "Current installed version: v${current_ver}"
 
   # Mode A: Git repository
-  if [[ -d ".git" ]] && command -v git >/dev/null 2>&1; then
+  if [[ -e ".git" ]] && command -v git >/dev/null 2>&1; then
     log_info "Updating via git repository..."
     if [[ $DRY_RUN -eq 1 ]]; then
       log_info "[dry-run] Would pull latest commits from git remote"
@@ -824,40 +846,62 @@ do_update() {
     *) log_error "Unsupported architecture for release tarball: $arch"; exit 1 ;;
   esac
 
-  local tarball_name="emoji-picker-${latest_release}-linux-${arch}.tar.gz"
-  local download_url="https://github.com/${CURRENT_REPO}/releases/download/v${latest_release}/${tarball_name}"
-
-  log_info "Downloading release v${latest_release} from $download_url..."
-  if [[ $DRY_RUN -eq 1 ]]; then
-    log_info "[dry-run] Would download $download_url and execute installer"
-    return 0
-  fi
-
-  local tmp_dir
-  tmp_dir=$(mktemp -d)
-  trap 'rm -rf "$tmp_dir"' EXIT
-
-  if command -v curl >/dev/null 2>&1; then
-    curl -sSLf -o "$tmp_dir/$tarball_name" "$download_url"
-  elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$tmp_dir/$tarball_name" "$download_url"
+  local sha256_cmd=()
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256_cmd=(sha256sum)
+  elif command -v shasum >/dev/null 2>&1; then
+    sha256_cmd=(shasum -a 256)
   else
-    log_error "Neither curl nor wget is available for downloading updates."
+    log_error "Neither sha256sum nor shasum is available to verify the release checksum."
     exit 1
   fi
 
-  tar -xzf "$tmp_dir/$tarball_name" -C "$tmp_dir"
-  local extracted_dir="$tmp_dir/emoji-picker-${latest_release}-linux-${arch}"
+  local release_name="emoji-picker-${latest_release}-linux-${arch}"
+  local tarball_name="${release_name}.tar.gz"
+  local checksum_name="${release_name}.sha256"
+  local base_url="${EMOJI_PICKER_BASE_URL:-https://github.com/${CURRENT_REPO}/releases/download/v${latest_release}}"
+  local download_url="${base_url}/${tarball_name}"
+  local checksum_url="${base_url}/${checksum_name}"
+
+  log_info "Downloading release v${latest_release} from $download_url..."
+  if [[ $DRY_RUN -eq 1 ]]; then
+    log_info "[dry-run] Would download $download_url and verify $checksum_url before running installer"
+    return 0
+  fi
+
+  UPDATE_TMP_DIR=$(mktemp -d)
+  trap cleanup_update_tmp EXIT
+
+  if ! download_file "$download_url" "$UPDATE_TMP_DIR/$tarball_name"; then
+    log_error "Download failed: $download_url"
+    exit 1
+  fi
+  if ! download_file "$checksum_url" "$UPDATE_TMP_DIR/$checksum_name"; then
+    log_error "Download failed: $checksum_url"
+    exit 1
+  fi
+
+  if ! (cd "$UPDATE_TMP_DIR" && "${sha256_cmd[@]}" -c "$checksum_name" >/dev/null 2>&1); then
+    log_error "Checksum mismatch for $tarball_name"
+    exit 1
+  fi
+  log_success "Verified SHA-256 checksum for $tarball_name"
+
+  tar -xzf "$UPDATE_TMP_DIR/$tarball_name" -C "$UPDATE_TMP_DIR"
+  local extracted_dir="$UPDATE_TMP_DIR/$release_name"
 
   if [[ -f "$extracted_dir/install.sh" ]]; then
     chmod +x "$extracted_dir/install.sh"
-    "$extracted_dir/install.sh" --prefix="$PREFIX" --no-shortcut
+    local child_args=("--prefix=$PREFIX" "--no-shortcut")
+    [[ $NO_SERVICE -eq 1 ]] && child_args+=("--no-service")
+    "$extracted_dir/install.sh" "${child_args[@]}"
   else
     mkdir -p "$BINDIR"
     install -m 755 "$extracted_dir/emoji-picker" "$BINDIR/emoji-picker"
     install_systemd_service
   fi
 
+  cleanup_update_tmp
   verify_installation
   log_success "Successfully updated to v${latest_release}! 🎉"
 }

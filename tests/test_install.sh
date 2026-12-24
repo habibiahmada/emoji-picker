@@ -283,6 +283,74 @@ if [[ "$(uname -m)" == "x86_64" ]]; then
 fi
 rm -rf "$RELEASE_DIR" "$GET_PREFIX"
 
+# 15-17. Standalone install.sh --update (Mode B: GitHub Releases) offline
+UPD_ARCH="$(uname -m)"
+case "$UPD_ARCH" in
+  x86_64|amd64) UPD_ARCH="x86_64" ;;
+  aarch64|arm64) UPD_ARCH="aarch64" ;;
+  *) UPD_ARCH="" ;;
+esac
+
+if [[ -n "$UPD_ARCH" ]]; then
+  UPD_RELEASE_DIR=$(mktemp -d)
+  UPD_PREFIX=$(mktemp -d)
+  UPD_TMP=$(mktemp -d)
+  STANDALONE_DIR=$(mktemp -d)
+  cp "$INSTALLER" "$STANDALONE_DIR/install.sh"
+  chmod +x "$STANDALONE_DIR/install.sh"
+
+  UPD_STAGE="$UPD_RELEASE_DIR/emoji-picker-9.9.9-linux-$UPD_ARCH"
+  mkdir -p "$UPD_STAGE" "$UPD_PREFIX/bin"
+  printf '#!/bin/sh\necho "emoji-picker 9.9.9"\n' > "$UPD_STAGE/emoji-picker"
+  chmod +x "$UPD_STAGE/emoji-picker"
+  cp "$INSTALLER" "$UPD_STAGE/install.sh"
+  cp "$ROOT_DIR/pack/emoji-picker.service" "$UPD_STAGE/emoji-picker.service"
+  tar -C "$UPD_RELEASE_DIR" -czf "$UPD_STAGE.tar.gz" "$(basename "$UPD_STAGE")"
+  (cd "$UPD_RELEASE_DIR" && sha256sum "$(basename "$UPD_STAGE").tar.gz" > "$(basename "$UPD_STAGE").sha256")
+  rm -rf "$UPD_STAGE"
+
+  echo "[Test 15] install.sh --update verifies checksum and updates standalone install"
+  printf '#!/bin/sh\necho "emoji-picker 0.5.0"\n' > "$UPD_PREFIX/bin/emoji-picker"
+  chmod +x "$UPD_PREFIX/bin/emoji-picker"
+  set +e
+  UPD_OUT=$(TMPDIR="$UPD_TMP" MOCK_LATEST_VERSION="v9.9.9" EMOJI_PICKER_BASE_URL="file://$UPD_RELEASE_DIR" \
+    "$STANDALONE_DIR/install.sh" --update --prefix="$UPD_PREFIX" --no-service 2>&1)
+  status=$?
+  set -e
+  assert_eq "0" "$status" "standalone --update should exit 0 for a valid release"
+  assert_contains "Verified SHA-256 checksum" "$UPD_OUT" "standalone --update should verify SHA-256"
+  assert_eq "emoji-picker 9.9.9" "$("$UPD_PREFIX/bin/emoji-picker" 2>/dev/null)" "standalone --update should install the new release binary"
+  assert_eq "0" "$(find "$UPD_TMP" -mindepth 1 | wc -l)" "standalone --update should clean up its temporary directory on success"
+
+  echo "[Test 16] install.sh --update rejects a tampered release tarball"
+  printf '#!/bin/sh\necho "emoji-picker 0.5.0"\n' > "$UPD_PREFIX/bin/emoji-picker"
+  chmod +x "$UPD_PREFIX/bin/emoji-picker"
+  printf 'x' >> "$UPD_RELEASE_DIR/emoji-picker-9.9.9-linux-$UPD_ARCH.tar.gz"
+  set +e
+  UPD_OUT=$(TMPDIR="$UPD_TMP" MOCK_LATEST_VERSION="v9.9.9" EMOJI_PICKER_BASE_URL="file://$UPD_RELEASE_DIR" \
+    "$STANDALONE_DIR/install.sh" --update --prefix="$UPD_PREFIX" --no-service 2>&1)
+  status=$?
+  set -e
+  assert_eq "1" "$status" "standalone --update should fail on checksum mismatch"
+  assert_contains "Checksum mismatch" "$UPD_OUT" "standalone --update should report checksum mismatch"
+  assert_eq "emoji-picker 0.5.0" "$("$UPD_PREFIX/bin/emoji-picker" 2>/dev/null)" "tampered tarball should not overwrite the installed binary"
+  assert_eq "0" "$(find "$UPD_TMP" -mindepth 1 | wc -l)" "standalone --update should clean up its temporary directory on checksum failure"
+
+  echo "[Test 17] install.sh --update fails when the checksum file is missing"
+  rm -f "$UPD_RELEASE_DIR/emoji-picker-9.9.9-linux-$UPD_ARCH.sha256"
+  set +e
+  UPD_OUT=$(TMPDIR="$UPD_TMP" MOCK_LATEST_VERSION="v9.9.9" EMOJI_PICKER_BASE_URL="file://$UPD_RELEASE_DIR" \
+    "$STANDALONE_DIR/install.sh" --update --prefix="$UPD_PREFIX" --no-service 2>&1)
+  status=$?
+  set -e
+  assert_eq "1" "$status" "standalone --update should fail when .sha256 is missing"
+  assert_contains "Download failed" "$UPD_OUT" "standalone --update should report missing checksum download"
+  assert_eq "emoji-picker 0.5.0" "$("$UPD_PREFIX/bin/emoji-picker" 2>/dev/null)" "missing checksum should not overwrite the installed binary"
+  assert_eq "0" "$(find "$UPD_TMP" -mindepth 1 | wc -l)" "standalone --update should clean up its temporary directory on download failure"
+
+  rm -rf "$UPD_RELEASE_DIR" "$UPD_PREFIX" "$UPD_TMP" "$STANDALONE_DIR"
+fi
+
 echo ""
 echo "=== Test Results: $PASS_COUNT passed, $FAIL_COUNT failed ==="
 if [[ $FAIL_COUNT -gt 0 ]]; then
